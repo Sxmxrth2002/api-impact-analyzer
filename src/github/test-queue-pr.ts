@@ -1,7 +1,10 @@
 import "dotenv/config";
 import { getInstallationClient } from "./auth.js";
 import { analysisQueue } from "../queue/analysis-queue.js";
-import type { PullRequestJob } from "../server/webhook-types.js";
+import {
+  pullRequestRevisionId,
+  type PullRequestJob,
+} from "../server/webhook-types.js";
 
 const installationId = Number(process.env.GITHUB_INSTALLATION_ID);
 const repositoryFullName = "Sxmxrth2002/api-impact-analyzer";
@@ -31,7 +34,7 @@ const payload: PullRequestJob = {
 };
 
 const job = await analysisQueue.add("analyze-pr", payload, {
-  jobId: `${repository.id}-${pullRequestNumber}-${pr.head.sha}`,
+  jobId: pullRequestRevisionId(payload),
 });
 
 console.log("Queued job:", job.id);

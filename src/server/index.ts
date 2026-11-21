@@ -1,7 +1,10 @@
 import Fastify from "fastify";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { readPort, readSetting } from "../config.js";
-import { extractPullRequestJob } from "./webhook-types.js";
+import {
+  extractPullRequestJob,
+  pullRequestRevisionId,
+} from "./webhook-types.js";
 import { analysisQueue } from "../queue/analysis-queue.js";
 
 const app = Fastify({
@@ -101,7 +104,7 @@ app.post("/webhooks/github", async (request, reply) => {
 
   try {
     const queuedJob = await analysisQueue.add("analyze-pr", job, {
-      jobId: `${job.repositoryId}-${job.pullRequestNumber}-${job.baseSha}-${job.headSha}`,
+      jobId: pullRequestRevisionId(job),
     });
 
     app.log.info({ jobId: queuedJob.id }, "PR analysis job queued");

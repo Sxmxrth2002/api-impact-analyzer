@@ -7,6 +7,11 @@ export interface PullRequestJob {
   headSha: string;
 }
 
+export function pullRequestRevisionId(job: PullRequestJob): string {
+  const { repositoryId, pullRequestNumber, baseSha, headSha } = job;
+  return `${repositoryId}-${pullRequestNumber}-${baseSha.toLowerCase()}-${headSha.toLowerCase()}`;
+}
+
 export function extractPullRequestJob(payload: unknown): PullRequestJob | null {
   if (typeof payload !== "object" || payload === null) {
     return null;

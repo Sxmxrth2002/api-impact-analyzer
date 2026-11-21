@@ -8,6 +8,7 @@ export function buildAiPayload(result: AnalysisResult) {
     removedResponseFields: result.removedResponseFields,
     responseTypeChanges: result.responseTypeChanges,
     newRequiredRequestFields: result.newRequiredRequestFields,
+    removedStatusCodes: result.removedStatusCodes,
     impactedConsumers: result.impactedConsumers
       .slice(0, 10)
       .map((consumer) => ({

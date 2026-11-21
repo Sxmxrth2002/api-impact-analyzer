@@ -1,3 +1,4 @@
+import type { OpenAPIV3 } from "openapi-types";
 import { describe, it, expect } from "vitest";
 import {
   detectRemovedEndpoints,
@@ -7,24 +8,40 @@ import {
   detectRemovedResponseStatusCodes,
 } from "../src/analyzer/diff.js";
 
+const success = { responses: { "200": { description: "Success" } } };
+
+function openApiSpec<Paths extends OpenAPIV3.PathsObject>(spec: {
+  paths: Paths;
+}) {
+  return {
+    openapi: "3.0.3",
+    info: { title: "Test API", version: "1" },
+    ...spec,
+  };
+}
+
+function field(type: OpenAPIV3.NonArraySchemaObjectType) {
+  return { type };
+}
+
 describe("OpenAPI Contract Diff Engine", () => {
   it("detects a removed endpoint", () => {
-    const oldSpec = {
+    const oldSpec = openApiSpec({
       paths: {
         "/users": {
-          get: {},
-          post: {},
+          get: success,
+          post: success,
         },
       },
-    };
+    });
 
-    const newSpec = {
+    const newSpec = openApiSpec({
       paths: {
         "/users": {
-          get: {},
+          get: success,
         },
       },
-    };
+    });
 
     const result = detectRemovedEndpoints(oldSpec, newSpec);
 
@@ -32,58 +49,58 @@ describe("OpenAPI Contract Diff Engine", () => {
   });
 
   it("returns no changes when endpoints are identical", () => {
-    const spec = {
+    const spec = openApiSpec({
       paths: {
         "/users": {
-          get: {},
+          get: success,
         },
       },
-    };
+    });
 
     expect(detectRemovedEndpoints(spec, spec)).toEqual([]);
   });
 
   it("does not flag newly added endpoints", () => {
-    const oldSpec = {
+    const oldSpec = openApiSpec({
       paths: {
         "/users": {
-          get: {},
+          get: success,
         },
       },
-    };
+    });
 
-    const newSpec = {
+    const newSpec = openApiSpec({
       paths: {
         "/users": {
-          get: {},
-          post: {},
+          get: success,
+          post: success,
         },
       },
-    };
+    });
 
     expect(detectRemovedEndpoints(oldSpec, newSpec)).toEqual([]);
   });
 
   it("detects multiple removed endpoints", () => {
-    const oldSpec = {
+    const oldSpec = openApiSpec({
       paths: {
         "/users": {
-          get: {},
-          delete: {},
+          get: success,
+          delete: success,
         },
         "/orders": {
-          post: {},
+          post: success,
         },
       },
-    };
+    });
 
-    const newSpec = {
+    const newSpec = openApiSpec({
       paths: {
         "/users": {
-          get: {},
+          get: success,
         },
       },
-    };
+    });
 
     const result = detectRemovedEndpoints(oldSpec, newSpec);
 
@@ -93,23 +110,26 @@ describe("OpenAPI Contract Diff Engine", () => {
   });
 
   it("handles empty API specifications", () => {
-    expect(detectRemovedEndpoints({}, {})).toEqual([]);
+    expect(
+      detectRemovedEndpoints(
+        openApiSpec({ paths: {} }),
+        openApiSpec({ paths: {} }),
+      ),
+    ).toEqual([]);
   });
 
   it("detects all methods when a path is removed", () => {
-    const oldSpec = {
+    const oldSpec = openApiSpec({
       paths: {
         "/users": {
-          get: {},
-          post: {},
-          delete: {},
+          get: success,
+          post: success,
+          delete: success,
         },
       },
-    };
+    });
 
-    const newSpec = {
-      paths: {},
-    };
+    const newSpec = openApiSpec({ paths: {} });
 
     const result = detectRemovedEndpoints(oldSpec, newSpec);
 
@@ -120,12 +140,13 @@ describe("OpenAPI Contract Diff Engine", () => {
   });
 
   it("detects a removed response field", () => {
-    const oldSpec = {
+    const oldSpec = openApiSpec({
       paths: {
         "/users": {
           get: {
             responses: {
               "200": {
+                description: "Success",
                 content: {
                   "application/json": {
                     schema: {
@@ -142,7 +163,7 @@ describe("OpenAPI Contract Diff Engine", () => {
           },
         },
       },
-    };
+    });
 
     const newSpec = structuredClone(oldSpec);
     delete (
@@ -163,12 +184,13 @@ describe("OpenAPI Contract Diff Engine", () => {
   });
 
   it("does not flag newly added response fields", () => {
-    const oldSpec = {
+    const oldSpec = openApiSpec({
       paths: {
         "/users": {
           get: {
             responses: {
               "200": {
+                description: "Success",
                 content: {
                   "application/json": {
                     schema: {
@@ -184,7 +206,7 @@ describe("OpenAPI Contract Diff Engine", () => {
           },
         },
       },
-    };
+    });
 
     const newSpec = structuredClone(oldSpec);
     Object.assign(
@@ -197,12 +219,13 @@ describe("OpenAPI Contract Diff Engine", () => {
   });
 
   it("does not report fields from removed endpoints", () => {
-    const oldSpec = {
+    const oldSpec = openApiSpec({
       paths: {
         "/users": {
           get: {
             responses: {
               "200": {
+                description: "Success",
                 content: {
                   "application/json": {
                     schema: {
@@ -218,24 +241,27 @@ describe("OpenAPI Contract Diff Engine", () => {
           },
         },
       },
-    };
+    });
 
-    expect(detectRemovedResponseFields(oldSpec, { paths: {} })).toEqual([]);
+    expect(
+      detectRemovedResponseFields(oldSpec, openApiSpec({ paths: {} })),
+    ).toEqual([]);
   });
 
   it("detects a response field type change", () => {
-    const oldSpec = {
+    const oldSpec = openApiSpec({
       paths: {
         "/users": {
           get: {
             responses: {
               "200": {
+                description: "Success",
                 content: {
                   "application/json": {
                     schema: {
                       type: "object",
                       properties: {
-                        id: { type: "integer" },
+                        id: field("integer"),
                       },
                     },
                   },
@@ -245,7 +271,7 @@ describe("OpenAPI Contract Diff Engine", () => {
           },
         },
       },
-    };
+    });
 
     const newSpec = structuredClone(oldSpec);
 
@@ -268,12 +294,13 @@ describe("OpenAPI Contract Diff Engine", () => {
   });
 
   it("does not flag unchanged response field types", () => {
-    const spec = {
+    const spec = openApiSpec({
       paths: {
         "/users": {
           get: {
             responses: {
               "200": {
+                description: "Success",
                 content: {
                   "application/json": {
                     schema: {
@@ -289,18 +316,19 @@ describe("OpenAPI Contract Diff Engine", () => {
           },
         },
       },
-    };
+    });
 
     expect(detectResponseTypeChanges(spec, spec)).toEqual([]);
   });
 
   it("does not report removed fields as type changes", () => {
-    const oldSpec = {
+    const oldSpec = openApiSpec({
       paths: {
         "/users": {
           get: {
             responses: {
               "200": {
+                description: "Success",
                 content: {
                   "application/json": {
                     schema: {
@@ -316,7 +344,7 @@ describe("OpenAPI Contract Diff Engine", () => {
           },
         },
       },
-    };
+    });
 
     const newSpec = structuredClone(oldSpec);
 
@@ -329,19 +357,20 @@ describe("OpenAPI Contract Diff Engine", () => {
   });
 
   it("detects multiple response field type changes", () => {
-    const oldSpec = {
+    const oldSpec = openApiSpec({
       paths: {
         "/users": {
           get: {
             responses: {
               "200": {
+                description: "Success",
                 content: {
                   "application/json": {
                     schema: {
                       type: "object",
                       properties: {
-                        id: { type: "integer" },
-                        active: { type: "boolean" },
+                        id: field("integer"),
+                        active: field("boolean"),
                       },
                     },
                   },
@@ -351,7 +380,7 @@ describe("OpenAPI Contract Diff Engine", () => {
           },
         },
       },
-    };
+    });
 
     const newSpec = structuredClone(oldSpec);
 
@@ -369,10 +398,11 @@ describe("OpenAPI Contract Diff Engine", () => {
   });
 
   it("detects a newly required request field", () => {
-    const oldSpec = {
+    const oldSpec = openApiSpec({
       paths: {
         "/users": {
           post: {
+            responses: success.responses,
             requestBody: {
               content: {
                 "application/json": {
@@ -386,7 +416,7 @@ describe("OpenAPI Contract Diff Engine", () => {
           },
         },
       },
-    };
+    });
 
     const newSpec = structuredClone(oldSpec);
     newSpec.paths["/users"].post.requestBody.content[
@@ -403,10 +433,11 @@ describe("OpenAPI Contract Diff Engine", () => {
   });
 
   it("does not flag optional request fields", () => {
-    const oldSpec = {
+    const oldSpec = openApiSpec({
       paths: {
         "/users": {
           post: {
+            responses: success.responses,
             requestBody: {
               content: {
                 "application/json": {
@@ -423,7 +454,7 @@ describe("OpenAPI Contract Diff Engine", () => {
           },
         },
       },
-    };
+    });
 
     const newSpec = structuredClone(oldSpec);
 
@@ -437,7 +468,7 @@ describe("OpenAPI Contract Diff Engine", () => {
   });
 
   it("detects a removed response status code", () => {
-    const oldSpec = {
+    const oldSpec = openApiSpec({
       paths: {
         "/users": {
           get: {
@@ -448,9 +479,9 @@ describe("OpenAPI Contract Diff Engine", () => {
           },
         },
       },
-    };
+    });
 
-    const newSpec = {
+    const newSpec = openApiSpec({
       paths: {
         "/users": {
           get: {
@@ -460,7 +491,7 @@ describe("OpenAPI Contract Diff Engine", () => {
           },
         },
       },
-    };
+    });
 
     expect(detectRemovedResponseStatusCodes(oldSpec, newSpec)).toEqual([
       {
@@ -471,7 +502,7 @@ describe("OpenAPI Contract Diff Engine", () => {
   });
 
   it("does not flag newly added response status codes", () => {
-    const oldSpec = {
+    const oldSpec = openApiSpec({
       paths: {
         "/users": {
           get: {
@@ -481,9 +512,9 @@ describe("OpenAPI Contract Diff Engine", () => {
           },
         },
       },
-    };
+    });
 
-    const newSpec = {
+    const newSpec = openApiSpec({
       paths: {
         "/users": {
           get: {
@@ -494,13 +525,13 @@ describe("OpenAPI Contract Diff Engine", () => {
           },
         },
       },
-    };
+    });
 
     expect(detectRemovedResponseStatusCodes(oldSpec, newSpec)).toEqual([]);
   });
 
   it("does not double-report status codes from removed endpoints", () => {
-    const oldSpec = {
+    const oldSpec = openApiSpec({
       paths: {
         "/users": {
           get: {
@@ -510,10 +541,10 @@ describe("OpenAPI Contract Diff Engine", () => {
           },
         },
       },
-    };
+    });
 
-    expect(detectRemovedResponseStatusCodes(oldSpec, { paths: {} })).toEqual(
-      [],
-    );
+    expect(
+      detectRemovedResponseStatusCodes(oldSpec, openApiSpec({ paths: {} })),
+    ).toEqual([]);
   });
 });

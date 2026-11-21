@@ -22,6 +22,17 @@ export const githubApp = new App({
   privateKey,
 });
 
+export async function getGitHubAppId(): Promise<number> {
+  const numericId = Number(appId);
+  if (Number.isSafeInteger(numericId) && numericId > 0) {
+    return numericId;
+  }
+
+  const { data } = await githubApp.octokit.rest.apps.getAuthenticated();
+  if (!data) throw new Error("GitHub did not return the authenticated App");
+  return data.id;
+}
+
 export async function getInstallationClient(installationId: number) {
   return githubApp.getInstallationOctokit(installationId);
 }
