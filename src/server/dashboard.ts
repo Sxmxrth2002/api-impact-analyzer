@@ -1,8 +1,11 @@
 import Fastify from "fastify";
 import fastifyStatic from "@fastify/static";
 import { resolve } from "node:path";
+import { readPort, readSetting } from "../config.js";
 import { database } from "../db/client.js";
 
+const host = readSetting("DASHBOARD_HOST", "127.0.0.1");
+const port = readPort("DASHBOARD_PORT", 3001);
 const app = Fastify({ logger: true });
 const positiveId = { type: "integer", minimum: 1, maximum: 2147483647 };
 
@@ -67,7 +70,7 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
 }
 
 try {
-  await app.listen({ host: "127.0.0.1", port: 3001 });
+  await app.listen({ host, port });
 } catch (error) {
   app.log.error(error);
   await app.close();

@@ -1,5 +1,5 @@
-import "dotenv/config";
 import { Worker } from "bullmq";
+import { readHttpUrl, readSetting } from "../config.js";
 import { redisConnection } from "../queue/connection.js";
 import { ANALYSIS_QUEUE_NAME } from "../queue/analysis-queue.js";
 import type { PullRequestJob } from "../server/webhook-types.js";
@@ -9,6 +9,19 @@ import { completeAnalysisCheck } from "../github/complete-check.js";
 import { generateExplanation } from "../ai/ollama-client.js";
 import { buildAnalysisPrompt } from "../ai/build-prompt.js";
 import { saveAnalysis } from "../db/save-analysis.js";
+
+const specPath = readSetting("OPENAPI_SPEC_PATH", "examples/old-api.yaml");
+const aiEnabled = readSetting("AI_ENABLED", "true");
+if (aiEnabled !== "true" && aiEnabled !== "false") {
+  throw new Error("AI_ENABLED must be true or false");
+}
+const ollama =
+  aiEnabled === "true"
+    ? {
+        url: readHttpUrl("OLLAMA_URL", "http://localhost:11434/api/generate"),
+        model: readSetting("OLLAMA_MODEL", "llama3.2"),
+      }
+    : undefined;
 
 const worker = new Worker<PullRequestJob>(
   ANALYSIS_QUEUE_NAME,
@@ -33,7 +46,7 @@ const worker = new Worker<PullRequestJob>(
       const result = await analyzePullRequest(
         installationId,
         repositoryFullName,
-        "examples/old-api.yaml",
+        specPath,
         baseSha,
         headSha,
       );
@@ -46,11 +59,11 @@ const worker = new Worker<PullRequestJob>(
 
       let aiExplanation: string | undefined;
 
-      if (breakingChanges > 0) {
+      if (ollama && breakingChanges > 0) {
         try {
           const prompt = buildAnalysisPrompt(result);
 
-          aiExplanation = await generateExplanation(prompt);
+          aiExplanation = await generateExplanation(prompt, ollama);
           console.log("AI explanation generated successfully");
         } catch (error) {
           console.error("AI explanation failed:", error);

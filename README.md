@@ -128,13 +128,18 @@ npm run dev -- --before examples/old-api.yaml --after examples/new-api.yaml --fo
 
 The GitHub integration requires a configured GitHub App, Redis, and a locally running Fastify server and background worker.
 
+Use [`.env.example`](.env.example) as a template for `.env`. Set the GitHub App
+credentials, webhook secret, and database connection for the processes you run.
+Set `OPENAPI_SPEC_PATH` to the spec's path relative to the target repository root.
+It defaults to `examples/old-api.yaml` and must exist at both PR revisions.
+
 ### 1. Start Redis
 
 ```bash
 docker start api-impact-redis
 ```
 
-### 2. Start Ollama
+### 2. Start Ollama (optional)
 
 Ensure Ollama is running and the Llama 3.2 model is installed.
 
@@ -148,7 +153,9 @@ Verify the model:
 ollama list
 ```
 
-Ollama serves inference requests through its local API at `http://localhost:11434`.
+`OLLAMA_URL` is the full generation endpoint and defaults to
+`http://localhost:11434/api/generate`. Set `OLLAMA_MODEL` to use a different
+model, or set `AI_ENABLED=false` to skip explanation generation.
 
 ### 3. Set up PostgreSQL
 
@@ -185,6 +192,8 @@ npx tsx src/worker/analysis-worker.ts
 ngrok http 3000
 ```
 
+If you set `WEBHOOK_PORT`, use that port in the command.
+
 Configure the GitHub App webhook URL to point to:
 
 ```text
@@ -202,7 +211,7 @@ The analyzer will:
 1. Fetch the OpenAPI specification from the PR base and head commits.
 2. Detect potentially breaking API changes.
 3. Analyze affected TypeScript consumers.
-4. Generate AI explanations when breaking changes are detected.
+4. Generate AI explanations when enabled and breaking changes are detected.
 5. Save the findings and any AI explanation to PostgreSQL, keyed by repository, PR, base commit, and head commit.
 6. Publish the results through GitHub Checks.
 
@@ -217,9 +226,12 @@ npm run dashboard
 
 Open [the local dashboard](http://127.0.0.1:3001) to browse completed PR
 analyses, expand findings and consumer references, and read saved AI
-explanations. The dashboard listens on loopback on port 3001. The GitHub webhook
-continues to use port 3000. The history starts with analyses saved by the
-updated worker.
+explanations. The dashboard and webhook bind to `127.0.0.1` on ports 3001 and
+3000 by default. Use `DASHBOARD_HOST` and `DASHBOARD_PORT` or `WEBHOOK_HOST` and
+`WEBHOOK_PORT` to override those settings. For a container behind a proxy, set
+the corresponding host to `0.0.0.0` and restrict access to the dashboard and
+its API at the proxy or network layer. The history starts with analyses saved
+by the updated worker.
 
 ## Current Limitations
 
@@ -242,7 +254,7 @@ updated worker.
 
 ### AI Explanations
 
-- Requires a locally accessible Ollama instance running Llama 3.2.
+- Requires a reachable Ollama instance with the configured model when enabled.
 - AI explanations are generated only when breaking changes are detected.
 - AI-generated suggestions may be incomplete or technically incorrect.
 - Only a limited number of impacted consumer locations are included in the AI prompt.

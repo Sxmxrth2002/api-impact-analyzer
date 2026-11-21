@@ -1,6 +1,6 @@
 import Fastify from "fastify";
 import { createHmac, timingSafeEqual } from "node:crypto";
-import "dotenv/config";
+import { readPort, readSetting } from "../config.js";
 import { extractPullRequestJob } from "./webhook-types.js";
 import { analysisQueue } from "../queue/analysis-queue.js";
 
@@ -8,11 +8,9 @@ const app = Fastify({
   logger: true,
 });
 
-const webhookSecret = process.env.GITHUB_WEBHOOK_SECRET;
-
-if (!webhookSecret) {
-  throw new Error("GITHUB_WEBHOOK_SECRET is missing");
-}
+const webhookSecret = readSetting("GITHUB_WEBHOOK_SECRET");
+const host = readSetting("WEBHOOK_HOST", "127.0.0.1");
+const port = readPort("WEBHOOK_PORT", 3000);
 
 app.addContentTypeParser(
   "application/json",
@@ -123,10 +121,7 @@ app.post("/webhooks/github", async (request, reply) => {
 
 async function start() {
   try {
-    await app.listen({
-      port: 3000,
-      host: "127.0.0.1",
-    });
+    await app.listen({ host, port });
   } catch (error) {
     app.log.error(error);
     process.exit(1);

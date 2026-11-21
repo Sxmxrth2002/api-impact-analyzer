@@ -1,18 +1,18 @@
-const OLLAMA_URL = "http://localhost:11434/api/generate";
-const MODEL = "llama3.2";
-
-export async function generateExplanation(prompt: string): Promise<string> {
+export async function generateExplanation(
+  prompt: string,
+  { url, model }: { url: URL; model: string },
+): Promise<string> {
   const maxAttempts = 2;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
-      const response = await fetch(OLLAMA_URL, {
+      const response = await fetch(url, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          model: MODEL,
+          model,
           prompt,
           stream: false,
         }),

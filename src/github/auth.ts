@@ -1,15 +1,21 @@
-import "dotenv/config";
 import { readFileSync } from "node:fs";
 import { App } from "octokit";
+import { readSetting } from "../config.js";
 
-const appId = process.env.GITHUB_APP_ID;
-const privateKeyPath = process.env.GITHUB_PRIVATE_KEY_PATH;
+const appId = readSetting("GITHUB_APP_ID");
+const privateKeyPath = readSetting("GITHUB_PRIVATE_KEY_PATH");
 
-if (!appId || !privateKeyPath) {
-  throw new Error("Missing GitHub App credentials");
+let privateKey: string;
+try {
+  privateKey = readFileSync(privateKeyPath, "utf8");
+} catch (error) {
+  throw new Error("GITHUB_PRIVATE_KEY_PATH must point to a readable file", {
+    cause: error,
+  });
 }
-
-const privateKey = readFileSync(privateKeyPath, "utf8");
+if (privateKey.trim() === "") {
+  throw new Error("GITHUB_PRIVATE_KEY_PATH points to an empty file");
+}
 
 export const githubApp = new App({
   appId,
